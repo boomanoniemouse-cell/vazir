@@ -16,3 +16,5 @@ const replacement=[
 s=s.slice(0,a)+replacement+"\n"+s.slice(b);
 fs.writeFileSync(file,s);
 console.log("Linked Supabase auth and connected the existing local save function.");
+
+// Trigger the one-time integration workflow.
