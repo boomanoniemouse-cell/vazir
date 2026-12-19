@@ -1341,28 +1341,12 @@ $("#fi").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileRea
 $("#ap").onclick=()=>{try{const j=JSON.parse(ta.value),d=j.data||j,n={};let c=0;
  for(const id in d){if(byT[id]&&d[id]&&["r","m","n","k","w"].includes(d[id].s)){n[id]={...d[id],m:Date.now()};c++}}
  if(!c)throw 0;S=n;save();paint();msg.textContent="Imported "+c+" subtopics."}catch(e){msg.textContent="That doesn’t look like a valid export."}};
-/* ---- account sync ---- */
-let cloud=null,synced=false,dirty=false,wt=null,writing=false;
-const setSyn=t=>{const e=$("#syn");if(e)e.textContent=t};
-const mod=r=>(r&&(r.m||r.t))||0;
-function merge(a,b){const o={};for(const id of new Set([...Object.keys(a),...Object.keys(b)])){if(!byT[id])continue;const x=a[id],y=b[id];o[id]=!x?y:!y?x:(mod(y)>mod(x)?y:x)}return o}
-function same(a,b){const k=Object.keys(a);return k.length===Object.keys(b).length&&k.every(i=>b[i]&&b[i].s===a[i].s&&mod(b[i])===mod(a[i]))}
-function queueW(){dirty=true;if(!cloud)return;setSyn("Saving…");if(synced){clearTimeout(wt);wt=setTimeout(flush,1200)}}
-async function flush(){if(writing||!dirty)return;writing=true;dirty=false;let ok=true;
- try{await cloud.set({v:1,json:JSON.stringify(S),at:Date.now()})}catch(e){ok=false;dirty=true}
- writing=false;setSyn(ok?"Synced":"Sync error");if(dirty)wt=setTimeout(flush,ok?800:15000)}
-function onRemote(snap){
- let r={};if(snap.exists){try{r=JSON.parse(snap.data().json)||{}}catch(e){}}
- const m=merge(S,r);if(!same(m,S)){S=m;save(1);paint()}
- if(!snap.metadata.fromCache){synced=true;if(dirty||!same(m,r)&&Object.keys(m).length)queueW();else setSyn("Synced")}}
-(async()=>{try{
- if(typeof claude==="undefined"){setSyn("Saved on this device");return}
- const db=await claude.use("db"),u=await claude.use("user"),id=u&&await u.id();
- if(!db||!id){setSyn("Saved on this device");return}
- cloud=db.doc("data/users/"+id+"/progress");setSyn("Connecting…");
- const to=setTimeout(()=>{if(!synced)setSyn("Can’t reach sync yet")},10000);
- cloud.onSnapshot(s=>{clearTimeout(to);onRemote(s)},()=>setSyn("Saved on this device"))
-}catch(e){setSyn("Saved on this device")}})();
+/* Supabase authentication is loaded separately to keep this large page intact. */
+function queueW(){if(window.supabaseQueueW)window.supabaseQueueW()}
+const supabaseLoader=document.createElement('script');
+supabaseLoader.src='supabase-auth.js';
+supabaseLoader.defer=true;
+document.head.appendChild(supabaseLoader);
 void document.body.offsetWidth;
 route(VIEWS.includes(hash())?hash():"home");
 setInterval(paint,60000);
