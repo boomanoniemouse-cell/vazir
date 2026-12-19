@@ -219,3 +219,43 @@
     status("Account setup unavailable");
   }
 })();
+
+
+/* Allow desktop users to drag the subject tabs horizontally. */
+(function(){
+  const tabs=document.getElementById("tabs");
+  if(!tabs)return;
+  const style=document.createElement("style");
+  style.textContent="#tabs{overflow-x:auto;overflow-y:hidden;cursor:grab;user-select:none;touch-action:pan-y;overscroll-behavior-x:contain}#tabs.dragging{cursor:grabbing;scroll-behavior:auto}#tabs::-webkit-scrollbar{display:none}";
+  document.head.appendChild(style);
+  let drag=null,dragged=false;
+  tabs.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="mouse"||e.button!==0)return;
+    drag={x:e.clientX,left:tabs.scrollLeft};
+    dragged=false;
+  });
+  document.addEventListener("pointermove",e=>{
+    if(!drag)return;
+    const dx=e.clientX-drag.x;
+    if(Math.abs(dx)>4){
+      dragged=true;
+      tabs.classList.add("dragging");
+      tabs.scrollLeft=drag.left-dx;
+      e.preventDefault();
+    }
+  });
+  function endDrag(){
+    if(!drag)return;
+    drag=null;
+    tabs.classList.remove("dragging");
+  }
+  document.addEventListener("pointerup",endDrag);
+  document.addEventListener("pointercancel",endDrag);
+  tabs.addEventListener("click",e=>{
+    if(dragged){
+      e.preventDefault();
+      e.stopPropagation();
+      dragged=false;
+    }
+  },true);
+})();
