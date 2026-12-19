@@ -221,41 +221,39 @@
 })();
 
 
-/* Allow desktop users to drag the subject tabs horizontally. */
+/* Hover near either edge of the subject tabs to scroll automatically. */
 (function(){
   const tabs=document.getElementById("tabs");
   if(!tabs)return;
   const style=document.createElement("style");
-  style.textContent="#tabs{overflow-x:auto;overflow-y:hidden;cursor:grab;user-select:none;touch-action:pan-y;overscroll-behavior-x:contain}#tabs.dragging{cursor:grabbing;scroll-behavior:auto}#tabs::-webkit-scrollbar{display:none}";
+  style.textContent="#tabs{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x}#tabs::-webkit-scrollbar{display:none}";
   document.head.appendChild(style);
-  let drag=null,dragged=false;
-  tabs.addEventListener("pointerdown",e=>{
-    if(e.pointerType!=="mouse"||e.button!==0)return;
-    drag={x:e.clientX,left:tabs.scrollLeft};
-    dragged=false;
-  });
-  document.addEventListener("pointermove",e=>{
-    if(!drag)return;
-    const dx=e.clientX-drag.x;
-    if(Math.abs(dx)>4){
-      dragged=true;
-      tabs.classList.add("dragging");
-      tabs.scrollLeft=drag.left-dx;
-      e.preventDefault();
-    }
-  });
-  function endDrag(){
-    if(!drag)return;
-    drag=null;
-    tabs.classList.remove("dragging");
+  let direction=0,frame=0,last=0;
+  function stop(){
+    direction=0;
+    if(frame)cancelAnimationFrame(frame);
+    frame=0;last=0;
   }
-  document.addEventListener("pointerup",endDrag);
-  document.addEventListener("pointercancel",endDrag);
-  tabs.addEventListener("click",e=>{
-    if(dragged){
-      e.preventDefault();
-      e.stopPropagation();
-      dragged=false;
+  function tick(now){
+    if(!direction){frame=0;return;}
+    if(!last)last=now;
+    const elapsed=Math.min(32,now-last);last=now;
+    tabs.scrollLeft+=direction*elapsed*0.55;
+    if((direction>0&&tabs.scrollLeft+tabs.clientWidth>=tabs.scrollWidth-1)||
+       (direction<0&&tabs.scrollLeft<=0)){stop();return;}
+    frame=requestAnimationFrame(tick);
+  }
+  tabs.addEventListener("pointermove",e=>{
+    if(e.pointerType!=="mouse")return;
+    const rect=tabs.getBoundingClientRect();
+    const edge=Math.min(44,rect.width*0.18);
+    const next=e.clientX<rect.left+edge?-1:
+      e.clientX>rect.right-edge?1:0;
+    if(next!==direction){
+      stop();direction=next;
+      if(direction)frame=requestAnimationFrame(tick);
     }
-  },true);
+  });
+  tabs.addEventListener("pointerleave",stop);
+  window.addEventListener("blur",stop);
 })();
