@@ -88,7 +88,7 @@
       return keys.length===Object.keys(b).length&&keys.every(k=>b[k]&&b[k].s===a[k].s&&stamp(a[k])===stamp(b[k]));
     }
     async function writeProgress(){
-      if(writing||!dirty||!activeUser)return;
+      if(writing||!dirty||!activeUser)return !dirty;
       writing=true;dirty=false;
       const uid=activeUser.id, payload={user_id:uid,progress:S,updated_at:new Date().toISOString()};
       try{
@@ -97,8 +97,10 @@
         if(activeUser?.id!==uid)return;
         status("Synced");
         if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(writeProgress,700)}
+        return true;
       }catch(error){
         if(activeUser?.id===uid){dirty=true;status("Sync issue — will retry");clearTimeout(saveTimer);saveTimer=setTimeout(writeProgress,10000);console.error("Progress sync failed:",error)}
+        return false;
       }finally{writing=false}
     }
     window.supabaseQueueW=function(){
@@ -120,8 +122,9 @@
           S=mergeProgress(local,remote);
           activeUser=user;save(1);paint();
           dirty=!sameProgress(S,remote);
-          if(dirty)await writeProgress();else status("Synced");
+          const saved=dirty?await writeProgress():(status("Synced"),true);
           btn.textContent="Account";
+          if(!saved){message("Signed in, but the cloud save did not finish. Your progress is still saved on this device; please try again.",true);return false}
           message("Signed in and synced. Your topic progress is up to date.");
           return true;
         }catch(error){
