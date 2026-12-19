@@ -2,7 +2,7 @@
    Load this file after the main inline application script. */
 (async function(){
   const SUPABASE_URL = "https://bjpnqjblstcwdskfajou.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_RSR1zXqAnehMIEUMetS4CQ_PaDKzDUL";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_RSR1zXqAnehMIEUMETs4CQ_PaDKzDUL";
 
   function loadClient(){
     if(window.supabase) return Promise.resolve();
