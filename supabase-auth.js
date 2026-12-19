@@ -65,11 +65,37 @@
     await loadClient();
     addStyles();addUI();
     const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-    let activeUser=null,loadingUid=null;
+    let activeUser=null,loadingUid=null,dirty=false,writing=false,saveTimer=null;
     const btn=document.getElementById("accountBtn");
     const modal=document.getElementById("accountModal");
-
-    // The main app's local save/merge logic is deliberately reused.
+    const stamp=r=>(r&&(r.m||r.t))||0;
+    function mergeProgress(a,b){
+      const out={};
+      for(const id of new Set([...Object.keys(a||{}),...Object.keys(b||{})])){
+        if(!byT[id])continue;
+        const x=a&&a[id],y=b&&b[id];
+        out[id]=!x?y:!y?x:(stamp(y)>stamp(x)?y:x);
+      }
+      return out;
+    }
+    function sameProgress(a,b){
+      a=a||{};b=b||{};
+      const keys=Object.keys(a);
+      return keys.length===Object.keys(b).length&&keys.every(k=>b[k]&&b[k].s===a[k].s&&stamp(a[k])===stamp(b[k]));
+    }
+    async function writeProgress(){
+      if(writing||!dirty||!activeUser)return;
+      writing=true;dirty=false;
+      const {error}=await client.from("user_progress").upsert({
+        user_id:activeUser.id,progress:S,updated_at:new Date().toISOString()
+      },{onConflict:"user_id"});
+      writing=false;
+      if(error){dirty=true;status("Sync error — retrying");clearTimeout(saveTimer);saveTimer=setTimeout(writeProgress,12000);return}
+      status("Synced");
+      if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(writeProgress,900)}
+    }
+    // Connect the existing app's save() function to this account's cloud row.
+    window.queueW=function(){dirty=true;if(!activeUser)return;status("Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(writeProgress,900)};
     async function connectUser(user){
       if(!user||loadingUid===user.id)return;
       loadingUid=user.id;activeUser=user;status("Loading cloud progress…");
@@ -77,22 +103,11 @@
       const {data,error}=await client.from("user_progress").select("progress").eq("user_id",user.id).maybeSingle();
       if(error){status("Cloud sync unavailable");loadingUid=null;return}
       const remote=data&&data.progress&&typeof data.progress==="object"?data.progress:{};
-      S=merge(local,remote);
+      S=mergeProgress(local,remote);
       save(1);paint();
-      cloud={
-        set:async payload=>{
-          const {error:writeError}=await client.from("user_progress").upsert({
-            user_id:user.id,
-            progress:JSON.parse(payload.json),
-            updated_at:new Date().toISOString()
-          },{onConflict:"user_id"});
-          if(writeError)throw writeError;
-        }
-      };
-      synced=true;
-      dirty=!same(S,remote);
+      dirty=!sameProgress(S,remote);
       loadingUid=null;
-      if(dirty)await flush();else status("Synced");
+      if(dirty)await writeProgress();else status("Synced");
       btn.textContent="Account";
     }
     function openModal(){
@@ -129,7 +144,7 @@
     async function signOut(){
       const {error}=await client.auth.signOut();
       if(error){message(error.message,true);return}
-      activeUser=null;cloud=null;synced=false;dirty=false;loadingUid=null;
+      activeUser=null;dirty=false;loadingUid=null;clearTimeout(saveTimer);
       modal.hidden=true;btn.textContent="Sign in";status("Saved on this device");
     }
     btn.addEventListener("click",openModal);
@@ -139,7 +154,7 @@
     document.getElementById("accountSignOut").addEventListener("click",signOut);
     client.auth.onAuthStateChange((event,session)=>{
       if(session&&session.user){btn.textContent="Account";if(activeUser?.id!==session.user.id)connectUser(session.user)}
-      else if(event==="SIGNED_OUT"){activeUser=null;cloud=null;synced=false;dirty=false;loadingUid=null;btn.textContent="Sign in";status("Saved on this device")}
+      else if(event==="SIGNED_OUT"){activeUser=null;dirty=false;loadingUid=null;clearTimeout(saveTimer);btn.textContent="Sign in";status("Saved on this device")}
     });
     const {data,error}=await client.auth.getSession();
     if(error)status("Saved on this device");
