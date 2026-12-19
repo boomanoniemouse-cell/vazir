@@ -226,34 +226,48 @@
   const tabs=document.getElementById("tabs");
   if(!tabs)return;
   const style=document.createElement("style");
-  style.textContent="#tabs{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x}#tabs::-webkit-scrollbar{display:none}";
+  style.textContent="#tabs{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;scroll-behavior:auto}#tabs::-webkit-scrollbar{display:none}";
   document.head.appendChild(style);
-  let direction=0,frame=0,last=0;
-  function stop(){
-    direction=0;
-    if(frame)cancelAnimationFrame(frame);
-    frame=0;last=0;
-  }
+  let targetVelocity=0,velocity=0,frame=0,last=0;
+  function stopTarget(){targetVelocity=0;if(!frame&&Math.abs(velocity)>0.01){last=0;frame=requestAnimationFrame(tick)}}
   function tick(now){
-    if(!direction){frame=0;return;}
-    if(!last)last=now;
-    const elapsed=Math.min(32,now-last);last=now;
-    tabs.scrollLeft+=direction*elapsed*0.55;
-    if((direction>0&&tabs.scrollLeft+tabs.clientWidth>=tabs.scrollWidth-1)||
-       (direction<0&&tabs.scrollLeft<=0)){stop();return;}
-    frame=requestAnimationFrame(tick);
+    const elapsed=last?Math.min(32,now-last):16;
+    last=now;
+    /* Ease into the requested speed and gently coast to a stop. */
+    velocity+=(targetVelocity-velocity)*(1-Math.exp(-elapsed/85));
+    if(Math.abs(velocity)>0.01){
+      tabs.scrollLeft+=velocity*elapsed;
+      if((velocity>0&&tabs.scrollLeft+tabs.clientWidth>=tabs.scrollWidth-1)||
+         (velocity<0&&tabs.scrollLeft<=0)){
+        velocity=0;targetVelocity=0;
+      }
+    }
+    if(Math.abs(velocity)>0.01||Math.abs(targetVelocity)>0.01){
+      frame=requestAnimationFrame(tick);
+    }else{
+      velocity=0;frame=0;last=0;
+    }
+  }
+  function setTarget(value){
+    targetVelocity=value;
+    if(!frame&&(Math.abs(targetVelocity)>0.01||Math.abs(velocity)>0.01)){
+      last=0;frame=requestAnimationFrame(tick);
+    }
   }
   tabs.addEventListener("pointermove",e=>{
     if(e.pointerType!=="mouse")return;
     const rect=tabs.getBoundingClientRect();
-    const edge=Math.min(44,rect.width*0.18);
-    const next=e.clientX<rect.left+edge?-1:
-      e.clientX>rect.right-edge?1:0;
-    if(next!==direction){
-      stop();direction=next;
-      if(direction)frame=requestAnimationFrame(tick);
+    const edge=Math.min(54,rect.width*0.2);
+    let next=0;
+    if(e.clientX<rect.left+edge){
+      const depth=Math.max(0,Math.min(1,(rect.left+edge-e.clientX)/edge));
+      next=-(0.22+0.98*depth*depth);
+    }else if(e.clientX>rect.right-edge){
+      const depth=Math.max(0,Math.min(1,(e.clientX-(rect.right-edge))/edge));
+      next=0.22+0.98*depth*depth;
     }
+    setTarget(next);
   });
-  tabs.addEventListener("pointerleave",stop);
-  window.addEventListener("blur",stop);
+  tabs.addEventListener("pointerleave",stopTarget);
+  window.addEventListener("blur",stopTarget);
 })();
