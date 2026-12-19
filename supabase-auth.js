@@ -95,7 +95,7 @@
       if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(writeProgress,900)}
     }
     // Connect the existing app's save() function to this account's cloud row.
-    window.queueW=function(){dirty=true;if(!activeUser)return;status("Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(writeProgress,900)};
+    window.supabaseQueueW=function(){dirty=true;if(!activeUser)return;status("Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(writeProgress,900)};
     async function connectUser(user){
       if(!user||loadingUid===user.id)return;
       loadingUid=user.id;activeUser=user;status("Loading cloud progress…");
