@@ -164,7 +164,7 @@
         if(error)throw error;
         const ok=await connectUser(data.user||data.session?.user);
         if(ok){document.getElementById("accountSignOut").hidden=false;modal.hidden=true}
-      }catch(error){message(error.message||"Sign-in failed. Please try again.",true)}
+      }catch(error){console.error("Supabase sign-in request failed:",{status:error.status,code:error.code,name:error.name,message:error.message});const extra=[error.status&&("HTTP "+error.status),error.code&&("code "+error.code)].filter(Boolean).join(", ");message((error.message||"Sign-in failed. Please try again.")+(extra?" ("+extra+")":""),true)}
       finally{submit.disabled=false}
     }
     async function signUp(){
@@ -187,7 +187,7 @@
           message("Account created. Check your email to confirm it, then return here and sign in.");
           setMode("signin");
         }
-      }catch(error){message(error.message||"Account creation failed. Please try again.",true)}
+      }catch(error){console.error("Supabase sign-up request failed:",{status:error.status,code:error.code,name:error.name,message:error.message});const extra=[error.status&&("HTTP "+error.status),error.code&&("code "+error.code)].filter(Boolean).join(", ");message((error.message||"Account creation failed. Please try again.")+(extra?" ("+extra+")":""),true)}
       finally{submit.disabled=false}
     }
     async function signOut(){
