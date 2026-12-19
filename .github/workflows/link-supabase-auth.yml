@@ -2,7 +2,7 @@ name: Link Supabase account sync
 on:
   push:
     branches:
-      - feature/supabase-account-sync
+      - main
     paths:
       - scripts/link-supabase-auth.mjs
       - .github/workflows/link-supabase-auth.yml
